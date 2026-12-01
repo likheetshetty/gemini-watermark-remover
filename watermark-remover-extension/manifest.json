@@ -35,6 +35,7 @@
       ],
       "js": [
         "lib/ort.min.js",
+        "synthid-bypass.js",
         "content.js"
       ],
       "css": [

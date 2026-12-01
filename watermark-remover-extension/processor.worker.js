@@ -28,6 +28,97 @@ ort.env.wasm.numThreads = 1;
 // Disable proxy to avoid overhead
 ort.env.wasm.proxy = false;
 
+// ============================================================================
+// SYNTHID BYPASS FUNCTIONS (Worker-compatible, no DOM required)
+// ============================================================================
+
+/**
+ * Apply SynthID disruption techniques to image data.
+ * Uses noise+denoise and color perturbation (JPEG not available in workers).
+ */
+function applySynthIDBypassToImageData(imageData, width, height) {
+    console.log('[SynthID-Bypass Worker] Applying disruption techniques...');
+    const data = imageData;
+
+    // Technique 1: Add Gaussian noise then denoise (simulates diffusion laundering)
+    const sigma = 2.5;
+    const noised = new Uint8ClampedArray(data.length);
+
+    // Add noise
+    for (let i = 0; i < data.length; i += 4) {
+        const noise = gaussianRandomWorker() * sigma;
+        noised[i] = clampWorker(data[i] + noise, 0, 255);
+        noised[i + 1] = clampWorker(data[i + 1] + noise, 0, 255);
+        noised[i + 2] = clampWorker(data[i + 2] + noise, 0, 255);
+        noised[i + 3] = data[i + 3];
+    }
+
+    // Apply 3x3 box blur (denoise)
+    const denoised = boxBlur3x3Worker(noised, width, height);
+
+    // Technique 2: Color channel perturbation
+    const magnitude = 2;
+    for (let i = 0; i < denoised.length; i += 4) {
+        const pixelIndex = i / 4;
+        const rShift = ((pixelIndex * 7) % (magnitude * 2 + 1)) - magnitude;
+        const gShift = ((pixelIndex * 13) % (magnitude * 2 + 1)) - magnitude;
+        const bShift = ((pixelIndex * 23) % (magnitude * 2 + 1)) - magnitude;
+
+        denoised[i] = clampWorker(denoised[i] + rShift, 0, 255);
+        denoised[i + 1] = clampWorker(denoised[i + 1] + gShift, 0, 255);
+        denoised[i + 2] = clampWorker(denoised[i + 2] + bShift, 0, 255);
+    }
+
+    console.log('[SynthID-Bypass Worker] Disruption complete');
+    return denoised;
+}
+
+function gaussianRandomWorker() {
+    let u = 0, v = 0;
+    while (u === 0) u = Math.random();
+    while (v === 0) v = Math.random();
+    return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+}
+
+function clampWorker(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
+
+function boxBlur3x3Worker(data, width, height) {
+    const output = new Uint8ClampedArray(data.length);
+
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            let rSum = 0, gSum = 0, bSum = 0, count = 0;
+
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    const nx = Math.max(0, Math.min(width - 1, x + dx));
+                    const ny = Math.max(0, Math.min(height - 1, y + dy));
+                    const idx = (ny * width + nx) * 4;
+                    rSum += data[idx];
+                    gSum += data[idx + 1];
+                    bSum += data[idx + 2];
+                    count++;
+                }
+            }
+
+            const dstIdx = (y * width + x) * 4;
+            output[dstIdx] = Math.round(rSum / count);
+            output[dstIdx + 1] = Math.round(gSum / count);
+            output[dstIdx + 2] = Math.round(bSum / count);
+            output[dstIdx + 3] = data[dstIdx + 3];
+        }
+    }
+
+    return output;
+}
+
+// ============================================================================
+// MESSAGE HANDLER
+// ============================================================================
+
+
 self.onmessage = async (e) => {
     const { type } = e.data;
     try {
@@ -42,10 +133,11 @@ self.onmessage = async (e) => {
             }
             case 'process': {
                 // Support both new format (direct props) and old format (data.*)
-                const imageData = e.data.imageData || (e.data.data && e.data.data.imageData);
+                let imageData = e.data.imageData || (e.data.data && e.data.data.imageData);
                 const width = e.data.width || (e.data.data && e.data.data.width);
                 const height = e.data.height || (e.data.data && e.data.data.height);
                 const userMask = e.data.userMask || (e.data.data && e.data.data.userMask);
+                const synthidBypass = e.data.synthidBypass || (e.data.data && e.data.data.synthidBypass);
 
                 if (!isModelLoaded) {
                     // Auto-initialize if not loaded
@@ -53,8 +145,18 @@ self.onmessage = async (e) => {
                 }
 
                 postMessage({ type: 'status', status: 'processing', message: 'Processing image...' });
-                postMessage({ type: 'progress', percent: 20 });
+                postMessage({ type: 'progress', percent: 10 });
 
+                // Apply SynthID bypass if enabled
+                if (synthidBypass) {
+                    postMessage({ type: 'status', status: 'processing', message: 'Applying SynthID bypass...' });
+                    postMessage({ type: 'progress', percent: 15 });
+                    const processed = applySynthIDBypassToImageData(imageData, width, height);
+                    // Create new Uint8ClampedArray from processed data
+                    imageData = new Uint8ClampedArray(processed);
+                }
+
+                postMessage({ type: 'progress', percent: 20 });
                 const result = await processImage(imageData, width, height, userMask);
 
                 postMessage({ type: 'status', status: 'processing', message: 'Finalizing...' });

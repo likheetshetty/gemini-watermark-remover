@@ -5,9 +5,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const qualitySlider = document.getElementById('qualitySlider');
   const qualityValue = document.getElementById('qualityValue');
   const toggleRow = document.querySelector('.toggle-row');
+  const synthidToggle = document.getElementById('synthidToggle');
 
   // Load saved settings
-  chrome.storage.local.get(['compressImage', 'compressionQuality'], (result) => {
+  chrome.storage.local.get(['compressImage', 'compressionQuality', 'synthidBypass'], (result) => {
     // Default compress to false
     const isCompressed = result.compressImage === true;
     compressToggle.checked = isCompressed;
@@ -17,6 +18,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const quality = result.compressionQuality || 80;
     qualitySlider.value = quality;
     qualityValue.textContent = quality;
+
+    // Default SynthID bypass to false
+    const synthidEnabled = result.synthidBypass === true;
+    synthidToggle.checked = synthidEnabled;
   });
 
   dashboardBtn.addEventListener('click', () => {
@@ -35,6 +40,12 @@ document.addEventListener('DOMContentLoaded', () => {
     chrome.storage.local.set({ compressionQuality: parseInt(val) });
   });
 
+  synthidToggle.addEventListener('change', (e) => {
+    const checked = e.target.checked;
+    chrome.storage.local.set({ synthidBypass: checked });
+    console.log('[StarMarkRemover] SynthID Bypass:', checked ? 'Enabled' : 'Disabled');
+  });
+
   function toggleQualityRow(show) {
     if (show) {
       qualityRow.style.display = 'flex';
@@ -45,3 +56,4 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 });
+

@@ -106,6 +106,23 @@ function init() {
     setupSinglePage();
     setupBatchPage();
     setupManualPage();
+    setupSynthIDToggle();
+}
+
+// --- SynthID Toggle Handler ---
+function setupSynthIDToggle() {
+    const toggle = document.getElementById('synthidToggle');
+    if (!toggle) return;
+
+    // Load saved state
+    const saved = localStorage.getItem('synthidBypass') === 'true';
+    toggle.checked = saved;
+
+    // Save on change
+    toggle.addEventListener('change', (e) => {
+        localStorage.setItem('synthidBypass', e.target.checked ? 'true' : 'false');
+        console.log('[StarMarkRemover] SynthID Bypass:', e.target.checked ? 'Enabled' : 'Disabled');
+    });
 }
 
 function updateStatus(status, message) {
@@ -225,7 +242,8 @@ function handleWorkerMessage(e) {
 function getSettings(cb) {
     const quality = localStorage.getItem('compressionQuality') || 80;
     const useJpeg = localStorage.getItem('compressImage') === 'true';
-    cb({ compressionQuality: parseInt(quality), compressImage: useJpeg });
+    const synthidBypass = localStorage.getItem('synthidBypass') === 'true';
+    cb({ compressionQuality: parseInt(quality), compressImage: useJpeg, synthidBypass: synthidBypass });
 }
 
 // --- Navigation ---
@@ -706,13 +724,17 @@ async function sendProcessRequest(file, maskDataOrNull, mode) {
             imageDataObj = await getImageData(file);
         }
 
+        // Get SynthID bypass setting from localStorage
+        const synthidBypass = localStorage.getItem('synthidBypass') === 'true';
+
         const payload = {
             type: 'process',
             data: {
                 imageData: imageDataObj.data,
                 width: imageDataObj.width,
                 height: imageDataObj.height,
-                userMask: maskDataOrNull ? maskDataOrNull : undefined
+                userMask: maskDataOrNull ? maskDataOrNull : undefined,
+                synthidBypass: synthidBypass
             }
         };
 

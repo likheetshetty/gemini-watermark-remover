@@ -1215,6 +1215,15 @@ async function processImage(imageUrl, options = { silent: false }) {
 
     if (!options.silent) showNotification('Removing star mark...');
 
+    // Check if SynthID bypass is enabled
+    const synthidEnabled = (await chrome.storage.local.get(['synthidBypass'])).synthidBypass === true;
+
+    if (synthidEnabled && typeof window.SynthIDBypass !== 'undefined') {
+      if (!options.silent) showNotification('Applying SynthID bypass...');
+      console.log('[StarMarkRemover] SynthID bypass enabled, applying disruption techniques...');
+      canvas = await window.SynthIDBypass.apply(canvas);
+    }
+
     const result = await inpaint(canvas);
 
     // Use user preferences for compression

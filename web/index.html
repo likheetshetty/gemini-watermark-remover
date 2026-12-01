@@ -724,15 +724,75 @@
             color: var(--primary);
             /* white in this file's root */
         }
+
+        /* SynthID Toggle Styles */
+        .synthid-toggle {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .synthid-toggle input {
+            display: none;
+        }
+
+        .toggle-slider {
+            width: 36px;
+            height: 20px;
+            background: var(--surface-hover);
+            border-radius: 10px;
+            position: relative;
+            transition: background 0.2s;
+        }
+
+        .toggle-slider::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 16px;
+            height: 16px;
+            background: var(--text-muted);
+            border-radius: 50%;
+            transition: all 0.2s;
+        }
+
+        .synthid-toggle input:checked+.toggle-slider {
+            background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+        }
+
+        .synthid-toggle input:checked+.toggle-slider::after {
+            left: 18px;
+            background: white;
+        }
+
+        .toggle-label {
+            transition: color 0.2s;
+        }
+
+        .synthid-toggle:hover .toggle-label {
+            color: var(--text);
+        }
     </style>
 </head>
 
 <body>
     <header>
         <h1>Star Mark Remover</h1>
-        <div class="status-badge">
-            <div id="statusDot" class="status-dot"></div>
-            <span id="statusText">Ready</span>
+        <div style="display: flex; align-items: center; gap: 16px;">
+            <!-- SynthID Bypass Toggle -->
+            <label class="synthid-toggle" title="Apply additional processing to reduce SynthID watermark detection">
+                <input type="checkbox" id="synthidToggle">
+                <span class="toggle-slider"></span>
+                <span class="toggle-label">SynthID Bypass</span>
+            </label>
+            <div class="status-badge">
+                <div id="statusDot" class="status-dot"></div>
+                <span id="statusText">Ready</span>
+            </div>
         </div>
     </header>
 

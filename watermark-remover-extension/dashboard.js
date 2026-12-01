@@ -682,13 +682,19 @@ async function sendProcessRequest(file, maskDataOrNull, mode) {
     updateStatus('processing', 'Loading image...');
     try {
         const imageDataObj = await getImageData(file);
+
+        // Get SynthID bypass setting from storage
+        const storage = await chrome.storage.local.get(['synthidBypass']);
+        const synthidBypass = storage.synthidBypass === true;
+
         const payload = {
             type: 'process',
             data: {
                 imageData: imageDataObj.data,
                 width: imageDataObj.width,
                 height: imageDataObj.height,
-                userMask: maskDataOrNull ? maskDataOrNull : undefined
+                userMask: maskDataOrNull ? maskDataOrNull : undefined,
+                synthidBypass: synthidBypass
             }
         };
         const transfer = [imageDataObj.data.buffer];
@@ -798,24 +804,24 @@ function setupDragDrop(zone, input, handler, isBatch = false) {
             else handler(files[0]);
         }
     });
-zone.addEventListener('click', (e) => {
-    const inUploadCard = e.target.closest('.upload-card');
-    const inBatchBanner = e.target.closest('.batch-drop-banner');
-    const isNotButton = e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT';
-    const isNotCanvas = !e.target.closest('#manualCanvasWrapper') && !e.target.closest('#manualCanvas');
+    zone.addEventListener('click', (e) => {
+        const inUploadCard = e.target.closest('.upload-card');
+        const inBatchBanner = e.target.closest('.batch-drop-banner');
+        const isNotButton = e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT';
+        const isNotCanvas = !e.target.closest('#manualCanvasWrapper') && !e.target.closest('#manualCanvas');
 
-    if ((inUploadCard || inBatchBanner) && isNotButton && isNotCanvas) {
-        input.click();
-    }
-});
-input.addEventListener('change', (e) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length) {
-        if (isMulti) handler(files);
-        else handler(files[0]);
-    }
-    input.value = '';
-});
+        if ((inUploadCard || inBatchBanner) && isNotButton && isNotCanvas) {
+            input.click();
+        }
+    });
+    input.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files || []);
+        if (files.length) {
+            if (isMulti) handler(files);
+            else handler(files[0]);
+        }
+        input.value = '';
+    });
 }
 
 function getStatusIcon(status) {
